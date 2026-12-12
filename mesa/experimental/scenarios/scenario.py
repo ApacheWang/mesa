@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import warnings
 from collections import defaultdict
+from copy import copy
 from functools import partial
 from itertools import count
 from typing import Any, ClassVar
@@ -343,7 +344,10 @@ class Scenario:
         scenarios = []
 
         for i, entry in enumerate(experiments.to_dict(orient="records")):
-            scenario = cls(rng=rng, scenario_id=i, **entry)
+            # SeedSequence.spawn advances a counter. Each design point needs
+            # its own counter so corresponding replications use the same stream.
+            seed = copy(rng) if isinstance(rng, np.random.SeedSequence) else rng
+            scenario = cls(rng=seed, scenario_id=i, **entry)
             if replications is None:
                 scenarios.append(scenario)
             else:

@@ -353,6 +353,31 @@ def test_scenario_from():
         Scenario.from_ndarray(samples, parameter_names=[], rng=42)
 
 
+def test_from_dataframe_seed_sequence_pairs_replications():
+    """The same replication gets matching model draws at each design point."""
+    scenarios = Scenario.from_dataframe(
+        pd.DataFrame({"density": [0.3, 0.5]}),
+        rng=np.random.SeedSequence(42),
+        replications=2,
+    )
+    models = [Model(scenario=s) for s in scenarios]
+    draws = [(m.rng.random(), m.random.random()) for m in models]
+    assert draws[:2] == draws[2:]
+    assert draws[0] != draws[1]
+
+
+def test_from_ndarray_seed_sequence_deferred_replications():
+    """Each parent starts spawning at the supplied seed's current position."""
+    seed = np.random.SeedSequence(42).spawn(1)[0]
+    seed.spawn(2)
+    parents = Scenario.from_ndarray(np.array([0.3, 0.5]), ["density"], rng=seed)
+
+    for parent in parents:
+        child = parent.spawn_replications(1)[0]
+        assert child.seed_sequence.spawn_key == (0, 2)
+    assert seed.n_children_spawned == 2
+
+
 def test_scenario_from_ndarray_dimensions():
     """1D arrays with one parameter work; other non-2D arrays raise ValueError."""
     densities = np.linspace(0.1, 0.9, 5)
